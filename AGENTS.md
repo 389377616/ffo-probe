@@ -57,6 +57,13 @@ py -3 -m PyInstaller --onefile --windowed --collect-all rapidocr_onnxruntime --c
 4. 涉及点击/识别逻辑的改动：提权实测（elev_run.py 跑验证脚本），用户在游戏里确认画面反应
 5. 汇报结果让用户确认，不要只说"改好了"
 
+## 推送 GitHub 流程（每次推送必须遵守）
+
+- 每次推送 GitHub **必须同步更新并一起推送**：AGENTS.md / DECISIONS.md / PROJECT_STATE.md / TASKS.md / CHANGELOG.md + 源码 + 相关单测——文档和代码永远同一 commit，不允许只推代码不推文档
+- 推送渠道按顺序试：① git 直连；② Node REST API（gh-push.mjs + E:\an\github-token）；③ 本地中继 127.0.0.1:8787
+- 打 tag 时按官方规范命名（vX.Y.Z），tag 必须配 GitHub Release；exe 交付物作为 Release 资产上传（upload_asset.mjs，走 uploads.github.com）
+- 推送后从 GitHub 拉回文档做字节级比对（MD5），确认线上=本地
+
 ## 不要随意改动的目录/文件
 
 - `dist\` —— 构建产物目录（ffo_chat.exe 是交付物）
