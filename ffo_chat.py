@@ -243,14 +243,10 @@ OPEN_BTN = (14, 596)                 # 打开大聊天窗口
 CLOSE_BTN = (777, 170)               # 关闭大聊天窗口
 CLOSE_BTN_REGION = (771, 165, 786, 183)  # 关闭按钮区域（聊天窗打开时=暗色面板，均值亮度≈52；关闭时透出场景≈151）
 CHAT_REGION_OPEN_MAX_BRIGHT = 100    # 均值亮度阈值：<100 判定聊天窗已打开
-CHAT_REGION = (240, 315, 740, 650)   # 聊天内容区域（标签行 y<305 排除）
-# 系统信息框行过滤阈值：框左缘 <210 视为系统信息框（左下角 UI），不是频道消息。
-# 实测（2026-12-15 提权探针）：系统框行左缘 55-75/右缘 <=200；频道标记【世界】左缘 >=240
-SYSTEM_BOX_MAX_X = 210
-# OCR 裁剪左缘：把系统信息框整个框进来（比识别区 CHAT_REGION 更左），
-# OCR 后按原始坐标左缘 <SYSTEM_BOX_MAX_X 整行过滤——系统框多宽都能剔干净，
-# 频道标记（左缘 >=240）不受影响
-OCR_X0 = 40
+CHAT_REGION = (240, 315, 740, 650)   # OCR 识别范围 = 消息显示区（绿块），只扫这块
+# 系统信息框行文本过滤（安全网）：系统框内容会渗过 x240 边界进 OCR 结果，
+# 按文本特征整行丢弃。OCR 常把「系统」误读成 索统/尤统/糸统，几种都收
+SYSTEM_LINE_RE = re.compile(r"^[【\[]?[系统尤糸索]统[】\]]?")
 CHANNELS = {
     "系统": (268, 198),
     "战场": (317, 196),
@@ -846,8 +842,9 @@ class App:
         if not g:
             return []
         sw, sh, rgb = g
-        # 裁剪左缘扩到 OCR_X0：把左下角系统信息框整个框进来，OCR 后按原始坐标过滤
-        x0, y0, x1, y1 = OCR_X0, CHAT_REGION[1], CHAT_REGION[2], CHAT_REGION[3]
+        # 只扫消息显示区（绿块）：小聊天框/系统信息框是静态 UI，不随频道切换变化，
+        # 不扫它们——省 OCR 时间，也从源头避开了系统框串台
+        x0, y0, x1, y1 = CHAT_REGION
         y0, y1 = max(0, y0), min(sh, y1)
         x0, x1 = max(0, x0), min(sw, x1)
         if y1 <= y0 or x1 <= x0:
@@ -869,16 +866,15 @@ class App:
                 text = line[1].strip()
                 box = line[0]
                 if text and box:
-                    # 系统信息框行（左下角，框原始左缘 <210）与频道消息（标记左缘 >=240）
-                    # 同处一行会渗进识别区串台——按原始坐标框左缘整行过滤
-                    #（OCR 返回的是裁剪图坐标，加回 OCR_X0 偏移）
-                    if box[0][0] + OCR_X0 < SYSTEM_BOX_MAX_X:
+                    # 安全网：系统信息框内容（【系统】你得到了…）渗过 x240 边界时
+                    # 按文本特征整行丢弃，不让它串进频道消息
+                    if SYSTEM_LINE_RE.match(text):
                         dropped += 1
                         continue
-                    x, y = float(box[0][0] + OCR_X0), float((box[0][1] + box[2][1]) / 2)
+                    x, y = float(box[0][0]), float((box[0][1] + box[2][1]) / 2)
                     items.append((y, x, text))
         if dropped:
-            self._ui_log(f"过滤系统信息框行 {dropped} 行（框左缘 <{SYSTEM_BOX_MAX_X}）")
+            self._ui_log(f"过滤系统信息框行 {dropped} 行（文本特征）")
         return _merge_messages(items)
 
     def _process(self, ch, lines):

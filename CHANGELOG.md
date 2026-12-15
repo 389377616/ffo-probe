@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.3.3 — 2026-12-15
+Green-only OCR region / 只扫消息显示区
+
+- OCR now scans only the message display area (x240-740): the small chat box and system info box are static UI that never changes with channel switches — not scanning them is faster and avoids contamination at the source; system lines that bleed past x240 are dropped by text pattern / OCR 只扫消息显示区（x240-740）：小聊天框/系统信息框是静态 UI 不扫，更快且从源头避开串台；渗过边界的系统行按文本特征丢弃
+
 ## v1.3.2 — 2026-12-15
 System info box filter coordinate fix / 系统信息框过滤坐标修正
 
