@@ -489,14 +489,20 @@ def bark_push(server, key, title, body):
         return False, f"{type(e).__name__}: {e}"
 
 
-def push_with_retry(pusher, server, key, title, body, attempts=3, delays=(5, 15)):
-    """带重试的推送：失败按 delays 退避重试 attempts 次，全失败返回 (False, 最后错误)"""
+def push_with_retry(pusher, server, key, title, body, attempts=3, delays=(5, 15), log_cb=None):
+    """带重试的推送：失败按 delays 退避重试 attempts 次，全失败返回 (False, 最后错误)。
+    log_cb：每轮尝试都回调留痕（用户要求看得见重试过程）。"""
     last = "no attempt"
     for i in range(attempts):
         ok, detail = pusher(server, key, title, body)
         if ok:
+            if log_cb:
+                log_cb(f"  [PUSH OK 第 {i + 1} 次尝试] {title}")
             return True, f"第 {i + 1} 次成功（{detail}）"
         last = detail
+        if log_cb:
+            more = "重试中…" if i < attempts - 1 else "留队列待补发"
+            log_cb(f"  [PUSH FAIL 第 {i + 1}/{attempts} 次] {title} ({detail})，{more}")
         if i < attempts - 1:
             time.sleep(delays[min(i, len(delays) - 1)])
     return False, last
@@ -1094,15 +1100,14 @@ class App:
                 ok, detail = push_with_retry(bark_push,
                                              self.bark_srv_var.get(),
                                              self.bark_key_var.get(),
-                                             title, body)
+                                             title, body, log_cb=self._ui_log)
                 with self._push_lock:
                     if self._push_queue and self._push_queue[0] == (ch, title, body):
                         self._push_queue.pop(0)
-                if ok:
-                    self._ui_log(f"  [PUSH OK] {title} | {body.splitlines()[0][:40]}")
-                else:
-                    # 本轮重试全失败：留队列，停止监控/关窗时再补发
-                    self._ui_log(f"  [PUSH FAIL] {title}  ({detail})，留队列待补发")
+                if not ok:
+                    if not self.running:
+                        break   # 监控已停止：交给 _drain_push_queue 补发，worker 退出防重复推送
+                    # 本轮重试全失败：留队列，10 秒后再试（监控期间无限重试直到成功）
                     time.sleep(10)
             except Exception as e:
                 self._ui_log(f"推送线程异常: {type(e).__name__}: {e}")
@@ -1120,11 +1125,9 @@ class App:
                                          self.bark_srv_var.get(),
                                          self.bark_key_var.get(),
                                          title, body,
-                                         attempts=attempts, delays=delays)
-            if ok:
-                self._ui_log(f"  [PUSH OK] {title}")
-            else:
-                self._ui_log(f"  [PUSH FAIL] {title}  ({detail})，仍留队列")
+                                         attempts=attempts, delays=delays,
+                                         log_cb=self._ui_log)
+            if not ok:
                 with self._push_lock:
                     self._push_queue.append((ch, title, body))
 

@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.4.2 — 2026-12-15
+Visible push retry / 推送重试留痕可见
+
+- Every push attempt is now logged ([PUSH FAIL 1/3] retrying… → [PUSH OK 3rd attempt]) instead of silent until the final failure; worker exits cleanly when monitoring stops to avoid double-pushing / 每次推送尝试都留痕（不再静默），监控停止时 worker 退出防重复推送
+
 ## v1.4.1 — 2026-12-15
 Batched push / 每轮汇总推送
 
