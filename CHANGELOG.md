@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.3.2 — 2026-12-15
+System info box filter coordinate fix / 系统信息框过滤坐标修正
+
+- OCR crop now starts at x=40 (captures the whole system info box); filter uses window-absolute box left edge < 210 — v1.3.1 wrongly used cropped coordinates, which would have dropped channel markers / OCR 裁剪左缘扩到 x=40 把系统框整个框进来，过滤按窗口原始坐标左缘 <210；v1.3.1 误用裁剪坐标会误杀频道标记
+
 ## v1.3.1 — 2026-12-15
 System info box contamination fix / 修复系统信息框串台
 

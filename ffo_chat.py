@@ -245,8 +245,12 @@ CLOSE_BTN_REGION = (771, 165, 786, 183)  # 关闭按钮区域（聊天窗打开�
 CHAT_REGION_OPEN_MAX_BRIGHT = 100    # 均值亮度阈值：<100 判定聊天窗已打开
 CHAT_REGION = (240, 315, 740, 650)   # 聊天内容区域（标签行 y<305 排除）
 # 系统信息框行过滤阈值：框左缘 <210 视为系统信息框（左下角 UI），不是频道消息。
-# 实测（2026-12-15 提权探针）：系统框行左缘 60-75/右缘 <=200；频道标记【世界】左缘 >=242
+# 实测（2026-12-15 提权探针）：系统框行左缘 55-75/右缘 <=200；频道标记【世界】左缘 >=240
 SYSTEM_BOX_MAX_X = 210
+# OCR 裁剪左缘：把系统信息框整个框进来（比识别区 CHAT_REGION 更左），
+# OCR 后按原始坐标左缘 <SYSTEM_BOX_MAX_X 整行过滤——系统框多宽都能剔干净，
+# 频道标记（左缘 >=240）不受影响
+OCR_X0 = 40
 CHANNELS = {
     "系统": (268, 198),
     "战场": (317, 196),
@@ -842,7 +846,8 @@ class App:
         if not g:
             return []
         sw, sh, rgb = g
-        x0, y0, x1, y1 = CHAT_REGION
+        # 裁剪左缘扩到 OCR_X0：把左下角系统信息框整个框进来，OCR 后按原始坐标过滤
+        x0, y0, x1, y1 = OCR_X0, CHAT_REGION[1], CHAT_REGION[2], CHAT_REGION[3]
         y0, y1 = max(0, y0), min(sh, y1)
         x0, x1 = max(0, x0), min(sw, x1)
         if y1 <= y0 or x1 <= x0:
@@ -864,12 +869,13 @@ class App:
                 text = line[1].strip()
                 box = line[0]
                 if text and box:
-                    # 系统信息框（左下角，框左缘 <=170）与频道消息（频道标记左缘 >=242）
-                    # 同处一行，会渗进识别区左缘并串台进频道消息——按框左缘过滤
-                    if box[0][0] < SYSTEM_BOX_MAX_X:
+                    # 系统信息框行（左下角，框原始左缘 <210）与频道消息（标记左缘 >=240）
+                    # 同处一行会渗进识别区串台——按原始坐标框左缘整行过滤
+                    #（OCR 返回的是裁剪图坐标，加回 OCR_X0 偏移）
+                    if box[0][0] + OCR_X0 < SYSTEM_BOX_MAX_X:
                         dropped += 1
                         continue
-                    x, y = float(box[0][0]), float((box[0][1] + box[2][1]) / 2)
+                    x, y = float(box[0][0] + OCR_X0), float((box[0][1] + box[2][1]) / 2)
                     items.append((y, x, text))
         if dropped:
             self._ui_log(f"过滤系统信息框行 {dropped} 行（框左缘 <{SYSTEM_BOX_MAX_X}）")
