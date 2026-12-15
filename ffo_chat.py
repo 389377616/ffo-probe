@@ -472,11 +472,13 @@ def _frame_sig(hwnd):
 
 # ---------------------------------------------------------------- Bark 推送
 def play_alert():
-    """本机声音提示：模式2 命中关键词时响两声（880Hz→1175Hz）。"""
+    """本机声音提示：模式2 命中关键词时循环响约 10 秒（两声一组：880Hz→1175Hz，
+    每组 600ms × 16 组 ≈ 9.6s），后台线程调用不阻塞监控。"""
     try:
         import winsound
-        winsound.Beep(880, 250)
-        winsound.Beep(1175, 350)
+        for _ in range(16):
+            winsound.Beep(880, 300)
+            winsound.Beep(1175, 300)
     except Exception:
         pass
 

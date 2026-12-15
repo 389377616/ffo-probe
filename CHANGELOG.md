@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.4.4 — 2026-12-15
+Longer alert / 声音提示加长
+
+- Local alert now loops ~10 seconds (two-tone group × 16) instead of two short beeps / 本机声音提示改为循环鸣响约 10 秒（两声一组 × 16 组），不再两声即停
+
 ## v1.4.3 — 2026-12-15
 Local sound alert on keyword hit / 模式2 命中本机声音提示
 
