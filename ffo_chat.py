@@ -471,6 +471,16 @@ def _frame_sig(hwnd):
 
 
 # ---------------------------------------------------------------- Bark 推送
+def play_alert():
+    """本机声音提示：模式2 命中关键词时响两声（880Hz→1175Hz）。"""
+    try:
+        import winsound
+        winsound.Beep(880, 250)
+        winsound.Beep(1175, 350)
+    except Exception:
+        pass
+
+
 def bark_push(server, key, title, body):
     try:
         if not server:
@@ -604,6 +614,9 @@ class App:
                   font=("Consolas", 10)).pack(side=tk.LEFT, padx=4)
         ttk.Button(r2, text="正则示例", command=self._show_regex_help
                    ).pack(side=tk.LEFT, padx=6)
+        self.sound_var = tk.BooleanVar(value=True)   # 模式2 命中时本机声音提示
+        ttk.Checkbutton(r2, text="命中发声", variable=self.sound_var
+                        ).pack(side=tk.LEFT, padx=10)
         r2h = ttk.Frame(cfg)
         r2h.pack(fill=tk.X, padx=8, pady=(0, 2))
         ttk.Label(r2h, text="逗号分隔（中英文逗号/顿号均可），命中任一即推送；"
@@ -658,6 +671,7 @@ class App:
             self.kw_var.set(cfg.get("keywords", ""))
             self.bark_key_var.set(cfg.get("bark_key", ""))
             self.bark_srv_var.set(cfg.get("bark_server", "https://api.day.app"))
+            self.sound_var.set(bool(cfg.get("sound", True)))
             hwnd = cfg.get("hwnd")
             if hwnd and win32gui.IsWindow(int(hwnd)):
                 self.hwnd = int(hwnd)
@@ -673,6 +687,7 @@ class App:
             "keywords": self.kw_var.get(),
             "bark_key": self.bark_key_var.get(),
             "bark_server": self.bark_srv_var.get(),
+            "sound": self.sound_var.get(),
             "hwnd": self.hwnd,
         }
         try:
@@ -1004,6 +1019,9 @@ class App:
                     hits.append(s)
             if hits:
                 self._ui_log(f"[{ch}] 本轮 {len(lines)} 条，关键词命中 {len(hits)} 条，汇总推送中…")
+                if self.sound_var.get():
+                    # 本机声音提示（后台线程响，不阻塞监控循环）
+                    threading.Thread(target=play_alert, daemon=True).start()
                 self._push_batch(ch, hits, title=f"QQ幻想/{ch}（关键词命中{len(hits)}条）")
             else:
                 self._ui_log(f"[{ch}] 本轮 {len(lines)} 条，关键词 0 命中")

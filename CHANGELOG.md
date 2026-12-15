@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.4.3 — 2026-12-15
+Local sound alert on keyword hit / 模式2 命中本机声音提示
+
+- Mode 2 now beeps locally (880Hz→1175Hz, two tones) when keywords hit, toggleable via "命中发声" checkbox (default on); unchecked = Bark push only / 模式2 命中关键词时本机响两声，「命中发声」勾选框控制（默认开），不勾选只推 Bark
+
 ## v1.4.2 — 2026-12-15
 Visible push retry / 推送重试留痕可见
 
