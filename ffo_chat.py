@@ -244,6 +244,9 @@ CLOSE_BTN = (777, 170)               # 关闭大聊天窗口
 CLOSE_BTN_REGION = (771, 165, 786, 183)  # 关闭按钮区域（聊天窗打开时=暗色面板，均值亮度≈52；关闭时透出场景≈151）
 CHAT_REGION_OPEN_MAX_BRIGHT = 100    # 均值亮度阈值：<100 判定聊天窗已打开
 CHAT_REGION = (240, 315, 740, 650)   # 聊天内容区域（标签行 y<305 排除）
+# 系统信息框行过滤阈值：框左缘 <210 视为系统信息框（左下角 UI），不是频道消息。
+# 实测（2026-12-15 提权探针）：系统框行左缘 60-75/右缘 <=200；频道标记【世界】左缘 >=242
+SYSTEM_BOX_MAX_X = 210
 CHANNELS = {
     "系统": (268, 198),
     "战场": (317, 196),
@@ -855,12 +858,21 @@ class App:
             self._ocr_engine = RapidOCR()
         result, _ = self._ocr_engine(buf.getvalue())
         items = []
+        dropped = 0
         if result:
             for line in result:
                 text = line[1].strip()
-                if text and line[0]:
-                    x, y = float(line[0][0][0]), float(line[0][0][1])
+                box = line[0]
+                if text and box:
+                    # 系统信息框（左下角，框左缘 <=170）与频道消息（频道标记左缘 >=242）
+                    # 同处一行，会渗进识别区左缘并串台进频道消息——按框左缘过滤
+                    if box[0][0] < SYSTEM_BOX_MAX_X:
+                        dropped += 1
+                        continue
+                    x, y = float(box[0][0]), float((box[0][1] + box[2][1]) / 2)
                     items.append((y, x, text))
+        if dropped:
+            self._ui_log(f"过滤系统信息框行 {dropped} 行（框左缘 <{SYSTEM_BOX_MAX_X}）")
         return _merge_messages(items)
 
     def _process(self, ch, lines):

@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.3.1 — 2026-12-15
+System info box contamination fix / 修复系统信息框串台
+
+- OCR results now drop lines whose box left edge < 210 (bottom-left system info box), which previously merged into channel messages on the same row and got pushed as fake chat / OCR 结果按框左缘 <210 过滤系统信息框行（此前与频道消息同行会串台被误推）
+
 ## v1.3.0 — 2026-12-15
 Three-feature build: push retry + redelivery queue, regex keywords, channel color-coded output / 三功能版：推送重试与补发队列、正则关键词、输出框频道着色
 
