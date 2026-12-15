@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.4.1 — 2026-12-15
+Batched push / 每轮汇总推送
+
+- Each round now pushes ONE summarized notification per channel (title shows count, body lists all new messages) instead of one push per message / 每轮每频道只推一条汇总（标题带条数，正文列全轮新消息），不再逐条刷屏
+
 ## v1.4.0 — 2026-12-15
 Message splitting v2 / 消息断句 v2
 

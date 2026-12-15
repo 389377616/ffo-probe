@@ -978,9 +978,8 @@ class App:
             new_lines = [s for s, n in zip(lines, cur_norms) if _is_new(n, prev)]
             self._prev_lines[ch] = set(cur_norms)
             if new_lines:
-                self._ui_log(f"[{ch}] 新增 {len(new_lines)} 条，推送中…")
-                for s in new_lines:
-                    self._push_line(s, ch)
+                self._ui_log(f"[{ch}] 新增 {len(new_lines)} 条，汇总推送中…")
+                self._push_batch(ch, new_lines)
             else:
                 self._ui_log(f"[{ch}] 无新消息")
         else:
@@ -990,15 +989,17 @@ class App:
                 self._seen_lines[ch] = set(cur_norms)
                 return
             seen = self._seen_lines.setdefault(ch, set())
-            hit = 0
+            hits = []
             for s, n in zip(lines, cur_norms):
                 if not _is_new(n, seen):
                     continue   # 已见过的行（含 OCR 波动）不重推
                 seen.add(n)
                 if _kw_matches(s, kws, pats):
-                    hit += 1
-                    self._push_line(s, ch)
-            if hit == 0:
+                    hits.append(s)
+            if hits:
+                self._ui_log(f"[{ch}] 本轮 {len(lines)} 条，关键词命中 {len(hits)} 条，汇总推送中…")
+                self._push_batch(ch, hits, title=f"QQ幻想/{ch}（关键词命中{len(hits)}条）")
+            else:
                 self._ui_log(f"[{ch}] 本轮 {len(lines)} 条，关键词 0 命中")
 
     def _parse_keywords(self):
@@ -1061,11 +1062,20 @@ class App:
         ttk.Button(dlg, text="完成", command=dlg.destroy
                    ).pack(pady=8)
 
-    def _push_line(self, text, ch):
-        """推送走后台 worker：失败自动重试（3 次，5s/15s 退避），监控停止后未送达的
-        进补发队列——消息不丢（网络抖动/服务器故障都不吞推送）"""
+    def _push_batch(self, ch, lines, title=None):
+        """每轮每频道只推一条汇总：把该轮所有新消息打包成一条多行推送，
+        避免一条消息一条推送刷屏。队列存 (ch, title, body) 三元组。"""
+        if not lines:
+            return
+        if title is None:
+            title = f"QQ幻想/{ch}（{len(lines)}条新消息）"
+        # 正文上限 40 行，超了截断留提示（防极端刷屏）
+        body_lines = list(lines[:40])
+        if len(lines) > 40:
+            body_lines.append(f"…（还有 {len(lines) - 40} 条）")
+        body = "\n".join(body_lines)
         with self._push_lock:
-            self._push_queue.append((ch, text))
+            self._push_queue.append((ch, title, body))
         self._wake_pusher()
 
     def _wake_pusher(self):
@@ -1080,19 +1090,19 @@ class App:
                 with self._push_lock:
                     if not self._push_queue:
                         break   # 队列空，worker 退出（停止时的补发由 _drain_push_queue 负责）
-                    ch, text = self._push_queue[0]
+                    ch, title, body = self._push_queue[0]
                 ok, detail = push_with_retry(bark_push,
                                              self.bark_srv_var.get(),
                                              self.bark_key_var.get(),
-                                             f"QQ幻想/{ch}", text)
+                                             title, body)
                 with self._push_lock:
-                    if self._push_queue and self._push_queue[0] == (ch, text):
+                    if self._push_queue and self._push_queue[0] == (ch, title, body):
                         self._push_queue.pop(0)
                 if ok:
-                    self._ui_log(f"  [PUSH OK] {text[:50]}")
+                    self._ui_log(f"  [PUSH OK] {title} | {body.splitlines()[0][:40]}")
                 else:
                     # 本轮重试全失败：留队列，停止监控/关窗时再补发
-                    self._ui_log(f"  [PUSH FAIL] {text[:50]}  ({detail})，留队列待补发")
+                    self._ui_log(f"  [PUSH FAIL] {title}  ({detail})，留队列待补发")
                     time.sleep(10)
             except Exception as e:
                 self._ui_log(f"推送线程异常: {type(e).__name__}: {e}")
@@ -1105,18 +1115,18 @@ class App:
         if not q:
             return
         self._ui_log(f"补发队列：还有 {len(q)} 条未送达，逐条重试…")
-        for ch, text in q:
+        for ch, title, body in q:
             ok, detail = push_with_retry(bark_push,
                                          self.bark_srv_var.get(),
                                          self.bark_key_var.get(),
-                                         f"QQ幻想/{ch}", text,
+                                         title, body,
                                          attempts=attempts, delays=delays)
             if ok:
-                self._ui_log(f"  [PUSH OK] {text[:50]}")
+                self._ui_log(f"  [PUSH OK] {title}")
             else:
-                self._ui_log(f"  [PUSH FAIL] {text[:50]}  ({detail})，仍留队列")
+                self._ui_log(f"  [PUSH FAIL] {title}  ({detail})，仍留队列")
                 with self._push_lock:
-                    self._push_queue.append((ch, text))
+                    self._push_queue.append((ch, title, body))
 
     def _ui_log(self, msg):
         # 频道名着色：[家族]/【世界】 等命中频道 tag，其余按普通色
