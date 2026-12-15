@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.4.0 — 2026-12-15
+Message splitting v2 / 消息断句 v2
+
+- Channel marker detection now has 5 layers incl. fuzzy line-start matching (OCR misreads like 泄界人=【世界】, 家族工=【家族】 no longer merge into the previous message); OCR merged multi-line boxes are split in-row (channel name + bracket char / repeated player prefix) / 频道标记判定加到五层（行首模糊容错读歪的标记），OCR 合并框行内切分——不再出现「好几条信息被合成一条」
+
 ## v1.3.3 — 2026-12-15
 Green-only OCR region / 只扫消息显示区
 

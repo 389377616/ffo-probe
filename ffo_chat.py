@@ -261,6 +261,78 @@ CHANNELS = {
 }
 CHANNEL_ORDER = ["系统", "战场", "军团", "战队", "队伍", "师徒", "家族", "密语", "附近", "世界"]
 
+# 频道标记列左缘阈值：实测标记框左缘 <=292、内容行左缘 >=316，取 300 居中。
+# 框左缘 <300 的行视为「标记行」或「OCR 把多行合并成的框」，内容行不会落进来
+MARKER_COL_X = 300
+_NONWORD_RE = re.compile(r"^[^\u4e00-\u9fa5a-zA-Z0-9]*")
+
+
+def _fuzzy_name_at(row, name, max_scan=2):
+    """行首附近模糊匹配频道名（OCR 把标记读歪：泄界人=【世界】、糸统=【系统】…）。
+    只在行首 0-2 字内找——频道名在行中间出现的是玩家名/内容，不是标记。
+    返回命中区间 (start, end)，无则 None。"""
+    n = len(name)
+    best = None
+    for i in range(0, min(len(row) - n + 1, max_scan)):
+        for L in (n, n + 1):        # 允许标记多读/少读一个字
+            if i + L > len(row):
+                continue
+            r = difflib.SequenceMatcher(None, row[i:i + L], name).ratio()
+            if r >= 0.7:
+                if best is None or r > best[0]:
+                    best = (r, i, i + L)
+        if n == 2 and sum(a == b for a, b in zip(row[i:i + 2], name)) >= 1:
+            if best is None:
+                best = (0.71, i, i + 2)   # 两字频道名单字读歪（糸统/索统/尤统）
+    return (best[1], best[2]) if best else None
+
+
+def _marker_span(text):
+    """频道标记判定（L1-L4）：返回 (start, end)。
+    end==0：精确标记，整行（含标记）作消息头；
+    (s,e) s/e>0：模糊标记（OCR 读歪），返回剥掉读歪部分的区间。非标记 None。"""
+    for name in CHANNEL_ORDER:
+        if text.startswith("【" + name + "】") or text.startswith("[" + name + "]"):
+            return (0, 0)
+    if text[:1] in ("【", "["):
+        for name in CHANNEL_ORDER:
+            if text[1:].startswith(name):
+                return (0, 0)
+    m = _NONWORD_RE.match(text)
+    if m:
+        for name in CHANNEL_ORDER:
+            if text[m.end():].startswith(name):
+                return (0, 0)
+    # L4 模糊：行首符号剥掉后模糊匹配频道名
+    base = m.end() if m else 0
+    for name in CHANNEL_ORDER:
+        sp = _fuzzy_name_at(text[base:], name)
+        if sp:
+            return (base + sp[0], base + sp[1])
+    return None
+
+
+def _repeat_split(text):
+    """连发同玩家的重复前缀切分：「家族小艺小艺：6家族小艺小艺：打」切成两条。
+    前缀 2-12 字，中间允许夹内容（0-12 字），再跟前缀——覆盖「前缀+内容」连发。
+    正常消息不会误切（前缀不会隔内容重复出现）。"""
+    m = re.match(r"^(.{2,12}?)(.{0,12}?)\1", text)
+    if m and m.end() < len(text):
+        pos = len(m.group(1)) + len(m.group(2))
+        return [text[:pos].strip(), text[pos:].strip()]
+    return None
+
+
+def _split_merged_row(text):
+    """OCR 把多行合并成一个框（框左缘在标记列）且行首没识别出标记时的行内切分。
+    ① 频道名（位置 1-20）后跟括号类字符（家族工/世界】）→ 切；② 连发重复前缀 → 切。
+    返回片段列表，无法切分返回 None。"""
+    for name in CHANNEL_ORDER:
+        p = text.find(name, 1, 20)
+        if p >= 1 and text[p + len(name):p + len(name) + 1] in "】〉》」】]工╮":
+            return [text[:p].strip(), text[p:].strip()]
+    return _repeat_split(text)
+
 # 正则示例库（关键词框旁「正则示例」按钮弹出，点「填入」追加到关键词框）
 # 每项：(中文说明, 正则写法)
 REGEX_GROUPS = [
@@ -287,31 +359,20 @@ REGEX_GROUPS = [
 #   2. 前缀【或[ + 频道名开头（容忍后括号丢失，如「【家族阿拉丁神登:」）
 #   3. 行首任意符号剥掉 + 频道名开头（容忍【被识别成〈/（等）
 def _is_channel_marker(row):
-    for name in CHANNEL_ORDER:
-        if row.startswith("【" + name + "】") or row.startswith("[" + name + "]"):
-            return True
-    if row[:1] in ("【", "["):
-        rest = row[1:]
-        for name in CHANNEL_ORDER:
-            if rest.startswith(name):
-                return True
-    m = re.match(r"^[^\u4e00-\u9fa5a-zA-Z0-9]*", row)
-    if m:
-        rest = row[m.end():]
-        for name in CHANNEL_ORDER:
-            if rest.startswith(name):
-                return True
-    return False
+    """兼容包装：test_marker.py 用；语义= _marker_span 命中任意一层"""
+    return _marker_span(row) is not None
 
 
 def _merge_messages(raw_lines):
     """OCR 视觉行 → 完整消息。
-    raw_lines: [(y, x, text)]
-    规则（用户定义）：
-      1. 同一视觉行（y 差 <= 8）按 x 拼接（频道名 [家族] 与内容同一行被拆开的情况）
-      2. 白名单频道标记（【家族】/[世界] 等 10 个频道名）= 新消息起点
-      3. 起点之后到下一个起点之间的行全部并入该条消息（跨行消息）
-      4. 最后一条没有频道名后缀也算完整一条
+    raw_lines: [(y, x, text)]，x 是行框左缘（区分标记列/内容列）。
+    规则：
+      1. 同一视觉行（y 差 <= 8）按 x 拼接
+      2. 频道标记（L1 精确 / L2 前缀 / L3 剥符号 / L4 模糊容错读歪）= 新消息起点
+      3. 起点之后到下一个起点之间的行全部并入（跨行消息）
+      4. 框左缘 <MARKER_COL_X 但没识别出标记的行 = OCR 把多行合并成一个框，
+         走 _split_merged_row 行内切分（频道名+括号字符 / 连发重复前缀）
+      5. 最后一条没有频道名后缀也算完整一条
     """
     items = sorted(raw_lines, key=lambda l: (round(l[0]), l[1]))
     vis = []
@@ -323,16 +384,43 @@ def _merge_messages(raw_lines):
     rows = []
     for y, chunks in vis:
         chunks.sort()
-        rows.append("".join(t for _, t in chunks))
+        rows.append((chunks[0][0], "".join(t for _, t in chunks)))
 
     msgs, cur = [], ""
-    for row in rows:
-        if _is_channel_marker(row):
+    for x, text in rows:
+        span = _marker_span(text)
+        if span is not None:
             if cur.strip():
                 msgs.append(cur.strip())
-            cur = row
+            if span == (0, 0):
+                body = text                    # 精确标记：整行（含标记）作消息头
+            else:
+                body = text[span[1]:].lstrip("，。、；：！？…─-—~·「」『』〈〉《》")  # 模糊标记：剥掉读歪部分
+            if x < MARKER_COL_X:
+                # 标记列里的一行若含连发重复前缀（同玩家连发多条被 OCR 并成一行），继续切
+                segs = _repeat_split(body)
+                if segs:
+                    msgs.extend(s for s in segs[:-1])
+                    cur = segs[-1]
+                else:
+                    cur = body
+            else:
+                cur = body
+        elif x < MARKER_COL_X:
+            # 框左缘在标记列却没识别出行首标记 → OCR 合并框，行内切分
+            segs = _split_merged_row(text)
+            if segs:
+                if cur.strip():
+                    # 首片段是上一条消息的尾巴，并进去；其余各成一条
+                    msgs.append((cur + segs[0]).strip())
+                    msgs.extend(segs[1:-1])
+                else:
+                    msgs.extend(segs[:-1])
+                cur = segs[-1]
+            else:
+                cur += text
         else:
-            cur += row
+            cur += text
     if cur.strip():
         msgs.append(cur.strip())
     return msgs

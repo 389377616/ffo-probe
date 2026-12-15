@@ -35,7 +35,7 @@ py -3 -m PyInstaller --onefile --windowed --collect-all rapidocr_onnxruntime --c
 - 需要真实点击的脚本必须提权运行；纯 OCR 脚本不需要
 - 频道坐标逐个测试：`py -3 elev_run.py test_channels.py`（用户在游戏里肉眼确认每个频道点开对不对）
 - 聊天窗打开判定验证：`py -3 elev_run.py test_open_check.py`
-- 消息组装/去重单元测试：`py -3 test_marker.py`、`py -3 test_dedup.py`
+- 消息组装/去重单元测试：`py -3 test_marker.py`、`py -3 test_dedup.py`、`py -3 test_merge.py`
 - 关键词解析/正则单测：`py -3 test_keywords.py`
 
 ## 代码风格约定
