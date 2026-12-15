@@ -1,0 +1,19 @@
+# CHANGELOG / 更新日志
+
+## v1.3.0 — 2026-12-15
+Three-feature build: push retry + redelivery queue, regex keywords, channel color-coded output / 三功能版：推送重试与补发队列、正则关键词、输出框频道着色
+
+- Push reliability: background pusher retries 3× (5s/15s backoff); undelivered pushes stay in a queue and are redelivered on stop/close — no push is lost / 推送可靠性：后台推送线程 3 次重试（5s/15s 退避），未送达进补发队列，停止/关窗时补发，消息不丢
+- Regex keywords: `/…/` wrapped terms use re.search; separators accept half/full-width comma and 顿号; English keywords case-insensitive; startup lists parsed keywords / 关键词支持正则（/…/），分隔符兼容中英文逗号/顿号，英文忽略大小写，启动列出解析结果
+- Channel color coding in output box: [家族]/【世界】 highlighted orange / 输出框频道着色
+- Regex examples button: 8 built-in game-scenario patterns, click to fill into keyword box / 正则示例按钮：内置 8 个游戏场景示例，点「填入」追加
+- Unit tests: test_marker / test_dedup / test_keywords (new) all pass / 单元测试全过
+
+## v1.2.0 — 2026-12-15
+Duplicate-push fix + channel-switch verification / 重复推送修复 + 频道切换验证
+
+- Substring-containment dedup + similarity threshold lowered to 0.75 / 子串包含去重 + 阈值降到 0.75
+- Frame-signature check before/after channel click (3 retries, content fallback) / 频道点击前后帧签名对比验证切换（3 次重试 + 内容兜底）
+
+## v1.1.0 — 2026-12-15
+Initial public release of the packaged tool / 打包工具首次公开发布
