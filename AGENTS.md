@@ -42,6 +42,7 @@ py -3 -m PyInstaller --onefile --windowed --collect-all rapidocr_onnxruntime --c
 
 - 全中文注释/docstring，界面文案简体中文
 - 坐标全部内置在 ffo_chat.py 顶部常量区（OPEN_BTN / CLOSE_BTN / CHANNELS / CHAT_REGION），不写文件、不暴露给用户
+- OCR 只扫消息显示区 CHAT_REGION（绿块）：小聊天框/系统信息框是静态 UI，不随频道切换变化，不扫（v1.3.3 定稿）；渗过 x240 边界的系统行用 SYSTEM_LINE_RE 文本特征整行丢弃
 - 正则示例库 REGEX_GROUPS 内置在常量区（物品类/频道类/组合技巧三组），界面「正则示例」按钮弹窗展示，点「填入」追加到关键词框——新增示例改这个常量即可
 - 日志双写：界面输出框（临时）+ `ffo_chat.log`（exe 旁边持久保存）——注意 onefile exe 里 `__file__` 指向临时解压目录，路径必须用 `sys.executable` 目录（`getattr(sys, "frozen", False)` 判定）
 - 配置持久化到 exe 旁边的 `ffo_chat_config.json`，启动自动加载
