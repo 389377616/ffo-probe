@@ -1,10 +1,5 @@
 # AGENTS.md — QQ幻想聊天监控推送工具（ffo-probe）工程规则
 
-> **项目定位**：这是一个**独立的游戏辅助小工具**（单 exe 交付），**不是 dsh 插件**。
-> 仓库 389377616/ffo-probe 是它自己的独立项目：tag 用普通语义版本（vX.Y.Z），
-> Release 资产就是 exe 本体。不适用 dsh 插件规范（插件ID_v版本号命名、tgz 直链
-> 安装包、market 发布）——别按插件思路接手或发布。
-
 ## 项目用途
 
 为腾讯 QQ幻想Online（6.09 官方版，`qqffo.exe`）做聊天监控辅助工具：
@@ -68,8 +63,7 @@ py -3 -m PyInstaller --onefile --windowed --collect-all rapidocr_onnxruntime --c
 
 - 每次推送 GitHub **必须同步更新并一起推送**：AGENTS.md / DECISIONS.md / PROJECT_STATE.md / TASKS.md / CHANGELOG.md + 源码 + 相关单测——文档和代码永远同一 commit，不允许只推代码不推文档
 - 推送渠道按顺序试：① git 直连；② Node REST API（gh-push.mjs + E:\an\github-token）；③ 本地中继 127.0.0.1:8787
-- 打 tag 时用普通语义版本（vX.Y.Z）——本仓库不是 dsh 插件，没有「插件ID_v版本号」规范；
-  tag 必须配 GitHub Release；exe 交付物作为 Release 资产上传（upload_asset.mjs，走 uploads.github.com）
+- 打 tag 时用普通语义版本（vX.Y.Z），tag 必须配 GitHub Release；exe 交付物作为 Release 资产上传（upload_asset.mjs，走 uploads.github.com）
 - 推送后从 GitHub 拉回文档做字节级比对（MD5），确认线上=本地
 
 ## 不要随意改动的目录/文件

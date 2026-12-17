@@ -1,7 +1,5 @@
 # PROJECT_STATE.md — 当前进度
 
-> **项目定位**：独立游戏辅助小工具（单 exe 交付），不是 dsh 插件。
-
 ## 版本
 
 - 交付物：`dist\ffo_chat.exe`（单 exe，约 111.4MB，`--windowed` 无黑窗）
