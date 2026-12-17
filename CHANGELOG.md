@@ -1,5 +1,10 @@
 # CHANGELOG / 更新日志
 
+## v1.4.6 — 2026-12-17
+Push log body detail + mid-row channel name split / 推送日志正文详情 + 行中频道名切分
+
+- Push OK log now lists the body line by line; a channel name appearing mid-row followed by a bracket or a colon within 8 chars (name+player+:+content structure) now splits into a separate message / 推送日志逐行打印正文；行中频道名后带括号或名后 8 字内出现冒号（频道名+昵称+:+内容结构）即切分新消息
+
 ## v1.4.5 — 2026-12-17
 Clean push body + no stale window binding / 推送正文精简 + 不保存旧窗口绑定
 

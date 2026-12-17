@@ -267,9 +267,10 @@ MARKER_COL_X = 300
 _NONWORD_RE = re.compile(r"^[^\u4e00-\u9fa5a-zA-Z0-9]*")
 
 
-def _fuzzy_name_at(row, name, max_scan=2):
-    """行首附近模糊匹配频道名（OCR 把标记读歪：泄界人=【世界】、糸统=【系统】…）。
-    只在行首 0-2 字内找——频道名在行中间出现的是玩家名/内容，不是标记。
+def _fuzzy_name_at(row, name, max_scan=1):
+    """行首模糊匹配频道名（OCR 把标记读歪：泄界人=【世界】、糸统=【系统】…）。
+    只在行首 0 字内找——频道名在行中间出现的是物品名/玩家名，不是标记
+    （「出售家族徽章」会在第 1 位误命中，剥掉「家族」把消息切坏）。
     返回命中区间 (start, end)，无则 None。"""
     n = len(name)
     best = None
@@ -321,6 +322,20 @@ def _repeat_split(text):
         pos = len(m.group(1)) + len(m.group(2))
         return [text[:pos].strip(), text[pos:].strip()]
     return None
+
+
+def _mid_struct_marker(text):
+    """行中出现的频道名做「结构判定」：像「频道名+玩家昵称+:+内容」的才切。
+    判定：名后有 】]/）/工，或名后 8 字内出现 :/：（玩家昵称一般 2-6 字）。
+    误伤风险：「出售【家族】徽章」这类物品名含频道名且带括号——罕见，接受。"""
+    for name in CHANNEL_ORDER:
+        p = text.find(name)
+        while p >= 1:
+            after = text[p + len(name):p + len(name) + 9]
+            if after[:1] in "】]）】工" or ":" in after or "：" in after:
+                return p
+            p = text.find(name, p + 1)
+    return -1
 
 
 def _split_merged_row(text):
@@ -425,17 +440,26 @@ def _merge_messages(raw_lines):
                 cur = body
         elif x < MARKER_COL_X:
             # 框左缘在标记列却没识别出行首标记 → OCR 合并框，行内切分
-            segs = _split_merged_row(text)
-            if segs:
+            # ① 结构判定：行中频道名后带括号或名后 8 字内有冒号 → 频道名+昵称+:+内容
+            p = _mid_struct_marker(text)
+            if p >= 1:
                 if cur.strip():
-                    # 首片段是上一条消息的尾巴，并进去；其余各成一条
-                    msgs.append((cur + segs[0]).strip())
-                    msgs.extend(segs[1:-1])
+                    msgs.append((cur + text[:p]).strip())
                 else:
-                    msgs.extend(segs[:-1])
-                cur = segs[-1]
+                    msgs.append(text[:p].strip())
+                cur = text[p:].strip()
             else:
-                cur += text
+                segs = _split_merged_row(text)
+                if segs:
+                    if cur.strip():
+                        # 首片段是上一条消息的尾巴，并进去；其余各成一条
+                        msgs.append((cur + segs[0]).strip())
+                        msgs.extend(segs[1:-1])
+                    else:
+                        msgs.extend(segs[:-1])
+                    cur = segs[-1]
+                else:
+                    cur += text
         else:
             cur += text
     if cur.strip():
@@ -527,6 +551,8 @@ def push_with_retry(pusher, server, key, title, body, attempts=3, delays=(5, 15)
         if ok:
             if log_cb:
                 log_cb(f"  [PUSH OK 第 {i + 1} 次尝试] {title}")
+                for bl in body.splitlines()[:40]:
+                    log_cb(f"    {bl}")
             return True, f"第 {i + 1} 次成功（{detail}）"
         last = detail
         if log_cb:
