@@ -358,6 +358,23 @@ REGEX_GROUPS = [
 #   1. 精确：【家族】/[家族]
 #   2. 前缀【或[ + 频道名开头（容忍后括号丢失，如「【家族阿拉丁神登:」）
 #   3. 行首任意符号剥掉 + 频道名开头（容忍【被识别成〈/（等）
+def _strip_channel_prefix(text):
+    """推送正文去掉频道标记前缀——Bark 标题已带频道（QQ幻想/世界），正文只留
+    「玩家昵称:内容」。只剥带括号的标记（【世界】/[家族]/（家族）…）；
+    无括号/模糊读歪的标记（泄界人/家族工）剥不干净，保留原文。"""
+    for name in CHANNEL_ORDER:
+        for p in ("【" + name + "】", "[" + name + "]"):
+            if text.startswith(p):
+                return text[len(p):].strip()
+    m = _NONWORD_RE.match(text)
+    if m and m.end() > 0:      # 有实际符号前缀（（家族）/〈世界〉…）才剥
+        rest = text[m.end():]
+        for name in CHANNEL_ORDER:
+            if rest.startswith(name):
+                return rest[len(name):].lstrip("】〉》」】])）").strip()
+    return text
+
+
 def _is_channel_marker(row):
     """兼容包装：test_marker.py 用；语义= _marker_span 命中任意一层"""
     return _marker_span(row) is not None
@@ -674,10 +691,8 @@ class App:
             self.bark_key_var.set(cfg.get("bark_key", ""))
             self.bark_srv_var.set(cfg.get("bark_server", "https://api.day.app"))
             self.sound_var.set(bool(cfg.get("sound", True)))
-            hwnd = cfg.get("hwnd")
-            if hwnd and win32gui.IsWindow(int(hwnd)):
-                self.hwnd = int(hwnd)
-                self.status.config(text=f"已绑定 hwnd={self.hwnd}（上次配置）")
+            # 不恢复上次绑定的窗口：游戏重启后旧 hwnd 已失效，显示「已绑定」但
+            # 实际不可用会误导用户；每次启动都要求重新绑定（用户要求）
         except Exception:
             pass
 
@@ -690,7 +705,6 @@ class App:
             "bark_key": self.bark_key_var.get(),
             "bark_server": self.bark_srv_var.get(),
             "sound": self.sound_var.get(),
-            "hwnd": self.hwnd,
         }
         try:
             with open(CONFIG_PATH, "w", encoding="utf-8") as f:
@@ -1095,8 +1109,9 @@ class App:
             return
         if title is None:
             title = f"QQ幻想/{ch}（{len(lines)}条新消息）"
-        # 正文上限 40 行，超了截断留提示（防极端刷屏）
-        body_lines = list(lines[:40])
+        # 正文上限 40 行，超了截断留提示（防极端刷屏）；每行剥掉频道标记前缀
+        #（标题已带频道，正文只留「玩家昵称:内容」）
+        body_lines = [_strip_channel_prefix(s) for s in lines[:40]]
         if len(lines) > 40:
             body_lines.append(f"…（还有 {len(lines) - 40} 条）")
         body = "\n".join(body_lines)

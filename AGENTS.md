@@ -38,6 +38,7 @@ py -3 -m PyInstaller --onefile --windowed --collect-all rapidocr_onnxruntime --c
 - 消息组装/去重单元测试：`py -3 test_marker.py`、`py -3 test_dedup.py`、`py -3 test_merge.py`
 - 关键词解析/正则单测：`py -3 test_keywords.py`
 - 推送重试机制单测：`py -3 test_retry.py`
+- 推送正文剥前缀单测：`py -3 test_prefix.py`
 
 ## 代码风格约定
 

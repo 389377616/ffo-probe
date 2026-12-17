@@ -1,5 +1,11 @@
 # CHANGELOG / 更新日志
 
+## v1.4.5 — 2026-12-17
+Clean push body + no stale window binding / 推送正文精简 + 不保存旧窗口绑定
+
+- Push body now strips the channel prefix (title already carries the channel) — body shows only "player: message" / 推送正文剥掉频道标记前缀，标题已带频道，正文只留「玩家昵称:内容」
+- Config no longer saves the bound window handle — after a game restart the old hwnd is dead and showing "bound" misleads; re-bind on every launch / 配置不再保存绑定窗口：游戏重启后旧句柄失效不再误导，每次启动重新绑定
+
 ## v1.4.4 — 2026-12-15
 Longer alert / 声音提示加长
 
